@@ -1,0 +1,18 @@
+name: CI Tutor IA
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Comprobar sintaxis
+        run: python3 -m py_compile cache_store.py tutor_core.py server.py vitrina/app.py vitrina/http_basico.py
+      - name: Ejecutar tests
+        run: python3 -m unittest test_agente.py -v

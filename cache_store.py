@@ -2,19 +2,19 @@ from __future__ import annotations
 
 import json
 import re
-import unicodedata
 import time
+import unicodedata
 from pathlib import Path
 
 SEED_ANSWERS: dict[str, dict] = {
     "que es una api": {
         "respuesta": (
             "Una API es como el camarero entre tu pantalla y un programa: recibe una petición "
-            "(por ejemplo, pedir el estado de salud del servidor) y devuelve una respuesta ordenada."
+            "(por ejemplo, pedir el estado del servidor) y devuelve una respuesta ordenada."
         ),
         "conceptos_clave": ["API", "Petición/Respuesta", "Contrato"],
         "archivos_revisados": ["vitrina/app.py"],
-        "siguiente_pregunta": "¿Qué devuelve /health en vitrina/app.py?",
+        "siguiente_pregunta": "¿Qué hace /health?",
     },
     "que hace health": {
         "respuesta": (
@@ -23,17 +23,57 @@ SEED_ANSWERS: dict[str, dict] = {
         ),
         "conceptos_clave": ["HTTP 200", "JSON", "Healthcheck"],
         "archivos_revisados": ["vitrina/app.py"],
-        "siguiente_pregunta": "¿Por qué es útil tener un 404 para rutas que no existen?",
+        "siguiente_pregunta": "¿Por qué es útil el error 404?",
     },
+    "por que es util el error 404": {
+        "respuesta": (
+            "Un código 404 indica que la ruta pedida no existe. Ayuda a detectar enlaces rotos "
+            "y evita que el servidor devuelva información interna por error."
+        ),
+        "conceptos_clave": ["HTTP 404", "Seguridad", "Rutas"],
+        "archivos_revisados": ["vitrina/http_basico.py", "vitrina/app.py"],
+        "siguiente_pregunta": "¿Qué hace /health?",
+    },
+    "que es la privacidad en este servidor": {
+        "respuesta": (
+            "Este servidor funciona en modo solo lectura: nadie puede cambiar archivos ni ejecutar "
+            "comandos. Tampoco guarda contraseñas ni registra tu IP completa en los logs."
+        ),
+        "conceptos_clave": ["Solo lectura", "Privacidad", "Logs mínimos"],
+        "archivos_revisados": ["vitrina/privacidad.md"],
+        "siguiente_pregunta": "¿Qué es una API?",
+    },
+}
+
+ALIASES: dict[str, str] = {
+    "que es un api": "que es una api",
+    "que es api": "que es una api",
+    "que es una interfaz api": "que es una api",
+    "que devuelve health": "que hace health",
+    "que devuelve health en vitrina app py": "que hace health",
+    "que hace la ruta health": "que hace health",
+    "para que sirve health": "que hace health",
+    "que es un 404": "por que es util el error 404",
+    "para que sirve el 404": "por que es util el error 404",
+    "como funciona la privacidad": "que es la privacidad en este servidor",
+    "es seguro este servidor": "que es la privacidad en este servidor",
 }
 
 
 def normalize_question(q: str) -> str:
     s = unicodedata.normalize("NFKD", q.lower().strip())
     s = "".join(ch for ch in s if not unicodedata.combining(ch))
-    s = re.sub(r"[¿?¡!.,:;]+", " ", s)
+    s = re.sub(r"[¿?¡!.,:;/\"'()\[\]{}\-_]+", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
+
+
+def _resolve_key(question: str, nivel: str = "basico") -> str:
+    base = normalize_question(question)
+    canonical = ALIASES.get(base, base)
+    if nivel == "basico":
+        return canonical
+    return f"{nivel}::{canonical}"
 
 
 class PersistentCache:
@@ -50,7 +90,7 @@ class PersistentCache:
                 raw = json.loads(self.path.read_text(encoding="utf-8"))
                 if isinstance(raw, dict):
                     self.entries = raw
-            except Exception:
+            except (OSError, json.JSONDecodeError):
                 self.entries = {}
         now = time.time()
         for k, v in SEED_ANSWERS.items():
@@ -63,9 +103,11 @@ class PersistentCache:
         tmp.write_text(json.dumps(self.entries, ensure_ascii=False, indent=2), encoding="utf-8")
         tmp.replace(self.path)
 
-    def get(self, question: str) -> dict | None:
-        key = normalize_question(question)
+    def get(self, question: str, nivel: str = "basico") -> dict | None:
+        key = _resolve_key(question, nivel)
         item = self.entries.get(key)
+        if not item and nivel != "basico":
+            item = self.entries.get(_resolve_key(question, "basico"))
         if not item:
             return None
         if key not in SEED_ANSWERS and (time.time() - float(item.get("ts", 0))) > self.ttl_sec:
@@ -73,8 +115,8 @@ class PersistentCache:
             return None
         return dict(item["payload"])
 
-    def set(self, question: str, payload: dict) -> None:
-        key = normalize_question(question)
+    def set(self, question: str, payload: dict, nivel: str = "basico") -> None:
+        key = _resolve_key(question, nivel)
         if not key:
             return
         self.entries[key] = {"ts": time.time(), "payload": dict(payload)}
