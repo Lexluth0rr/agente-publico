@@ -1,4 +1,4 @@
-cat <<'FIN' > /home/krdonut/agente-publico/README.md
+
 # Agente-Público (Tutor IA)
 
 Servidor web ligero en Python (librería estándar, sin `npm`) para explicar tecnología a personas que no programan.
