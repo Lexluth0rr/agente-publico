@@ -1,7 +1,7 @@
 
 # Agente-Público (Tutor IA)
 
-Servidor web ligero en Python (librería estándar, sin `npm`) para explicar tecnología a personas que no programan.
+Servidor web ligero en Python (librería estándar, sin `npm`) para explicar tecnología a personas que no técnicas.
 
 ## Características
 - **Solo lectura:** no modifica archivos ni ejecuta comandos del sistema.
